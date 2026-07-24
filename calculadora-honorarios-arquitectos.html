@@ -1,0 +1,987 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Calculadora de Honorarios — Arquitectura</title>
+
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#262524">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Honorarios">
+
+<style>
+  :root{
+    --bg:#0a1512;
+    --surface:#0f221c;
+    --surface-2:#132a22;
+    --accent:#34d399;
+    --accent-dark:#10b981;
+    --accent-soft:#123128;
+    --accent-ink:#06231a;
+    --text:#eaf6f0;
+    --text-muted:#8ea89b;
+    --border:#1e3d33;
+    --amber:#f0b429;
+    --radius:14px;
+    /* Paleta de marca (logo "Arquitecto Jose Luna") — solo se usa en el
+       documento/PDF de la cotización (#printArea), no en la herramienta. */
+    --brand-dark:#262524;
+    --brand-gray:#9CA3AA;
+    --brand-gray-dark:#6b7280;
+    --brand-tan:#E3D6BE;
+    --brand-tan-dark:#C9B896;
+    --brand-cream:#F8F4EC;
+    --brand-tan-soft:#EFE6D4;
+    --brand-text:#33302c;
+    --brand-text-muted:#8a8578;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background:var(--bg);
+    color:var(--text);
+    padding:24px 16px 60px;
+  }
+  .wrap{max-width:760px;margin:0 auto;}
+  header{
+    background:linear-gradient(135deg,var(--surface),var(--surface-2));
+    color:var(--text);
+    border-radius:var(--radius);
+    padding:28px;
+    margin-bottom:20px;
+    border:1px solid var(--border);
+  }
+  header h1{margin:0 0 6px;font-size:1.5rem;}
+  header p{margin:0;opacity:.75;font-size:.9rem;color:var(--accent);}
+  .card{
+    background:var(--surface);
+    border-radius:var(--radius);
+    padding:24px;
+    margin-bottom:20px;
+    box-shadow:0 1px 3px rgba(0,0,0,.35);
+    border:1px solid var(--border);
+  }
+  .card h2{
+    font-size:1.05rem;
+    color:var(--accent);
+    margin:0 0 16px;
+  }
+  .field{margin-bottom:16px;}
+  .field:last-child{margin-bottom:0;}
+  label{display:block;font-size:.85rem;font-weight:600;margin-bottom:6px;color:var(--text-muted);}
+  input[type=number], input[type=text], input[type=date], select, textarea{
+    width:100%;
+    padding:10px 12px;
+    border:1px solid var(--border);
+    border-radius:10px;
+    font-size:1rem;
+    color:var(--text);
+    background:var(--surface-2);
+    font-family:inherit;
+  }
+  textarea{resize:vertical;min-height:70px;line-height:1.4;}
+  input[type=number]:focus, input[type=text]:focus, input[type=date]:focus, select:focus, textarea:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:var(--accent);}
+  .categoria-info{
+    margin-top:8px;
+    background:var(--surface-2);
+    border:1px dashed var(--border);
+    border-radius:10px;
+    padding:10px 12px;
+  }
+  .categoria-info .cat-desc{margin:0 0 6px;font-size:.85rem;color:var(--text);}
+  .categoria-info .cat-ejemplos{margin:0;font-size:.8rem;color:var(--text-muted);}
+  .categoria-info .cat-ejemplos strong{color:var(--text);}
+  .categoria-info .cat-aviso{margin:6px 0 0;font-size:.8rem;color:var(--amber);}
+  .field-note{font-size:.78rem;color:var(--text-muted);margin:6px 0 0;}
+  .hint{font-size:.8rem;color:var(--text-muted);margin:-8px 0 16px;}
+  .service{
+    display:flex;
+    gap:12px;
+    padding:14px;
+    border:1px solid var(--border);
+    background:var(--surface-2);
+    border-radius:12px;
+    margin-bottom:10px;
+    cursor:pointer;
+    transition:border-color .15s, background .15s;
+  }
+  .service:last-child{margin-bottom:0;}
+  .service.checked{border-color:var(--accent);background:var(--accent-soft);}
+  .service input[type=checkbox]{
+    width:20px;height:20px;margin-top:2px;accent-color:var(--accent);flex-shrink:0;
+  }
+  .service .badge{
+    width:26px;height:26px;border-radius:50%;
+    background:var(--accent);color:var(--accent-ink);
+    display:flex;align-items:center;justify-content:center;
+    font-size:.8rem;font-weight:700;flex-shrink:0;
+  }
+  .service-body{flex:1;min-width:0;}
+  .service-title-row{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;}
+  .service-title{font-weight:600;font-size:.95rem;color:var(--text);}
+  .service-pct{font-weight:700;color:var(--accent);font-size:.9rem;white-space:nowrap;}
+  .service-momento{font-size:.8rem;color:var(--text-muted);margin-top:2px;}
+
+  .obra-toggle{
+    display:flex;align-items:center;gap:10px;
+    padding:12px 14px;
+    background:rgba(255,255,255,.05);
+    border-radius:10px;
+    margin-bottom:14px;
+    cursor:pointer;
+    font-size:.9rem;font-weight:600;
+  }
+  .obra-toggle input{width:20px;height:20px;accent-color:var(--accent);flex-shrink:0;}
+
+  .results{
+    background:linear-gradient(135deg,var(--surface),var(--surface-2));
+    color:var(--text);
+    border:1px solid var(--border);
+  }
+  .results h2{color:var(--accent);}
+  .results label{color:var(--text);}
+  .result-row{
+    display:flex;justify-content:space-between;align-items:center;
+    padding:8px 0;
+    font-size:.95rem;
+    border-bottom:1px solid var(--border);
+  }
+  .result-total{
+    margin-top:14px;
+    text-align:center;
+    padding:16px;
+    background:var(--accent-soft);
+    border:1px solid var(--accent);
+    border-radius:12px;
+  }
+  .result-total .label{font-size:.85rem;opacity:.85;}
+  .result-total .value{font-size:2rem;font-weight:800;margin-top:4px;word-break:break-word;color:var(--accent);}
+  .empty-msg{
+    background:var(--surface-2);
+    border:1px solid var(--border);
+    border-radius:10px;
+    padding:14px;
+    text-align:center;
+    font-size:.9rem;
+    color:var(--text-muted);
+  }
+
+  .preview-stage{
+    padding:14px 0;
+    border-bottom:1px solid rgba(255,255,255,.15);
+  }
+  .preview-stage:last-child{border-bottom:none;}
+  .preview-stage-header{display:flex;align-items:center;gap:10px;margin-bottom:8px;}
+  .preview-stage-num{
+    width:24px;height:24px;border-radius:50%;
+    background:rgba(255,255,255,.2);
+    display:flex;align-items:center;justify-content:center;
+    font-size:.78rem;font-weight:700;flex-shrink:0;
+  }
+  .preview-stage-name{font-weight:700;font-size:.98rem;flex:1;}
+  .preview-stage-valor{font-weight:700;font-size:.95rem;white-space:nowrap;}
+  .preview-stage-intro{font-size:.85rem;margin:0 0 6px;opacity:.9;}
+  .preview-stage-list{margin:0 0 6px;padding-left:20px;font-size:.85rem;line-height:1.5;}
+  .preview-stage-list li{margin-bottom:2px;}
+  .preview-stage-requisitos{
+    margin:8px 0;padding:10px 12px;
+    background:rgba(255,255,255,.1);
+    border-radius:8px;font-size:.82rem;
+  }
+  .preview-stage-requisitos ul{margin:6px 0 0;padding-left:18px;}
+  .preview-stage-nota{font-size:.82rem;font-style:italic;opacity:.85;margin:6px 0;}
+  .preview-stage-momento{font-size:.78rem;opacity:.75;margin:6px 0 0;}
+  .preview-substage-title{font-size:.82rem;font-weight:700;margin:10px 0 4px;}
+
+  .btn-pdf{
+    width:100%;
+    padding:14px;
+    background:var(--accent);
+    color:var(--accent-ink);
+    border:none;
+    border-radius:10px;
+    font-size:1rem;
+    font-weight:700;
+    cursor:pointer;
+    margin-top:4px;
+    transition:background .15s;
+  }
+  .btn-pdf:hover{background:var(--accent-dark);}
+  .results .btn-pdf{background:var(--accent);color:var(--accent-ink);}
+  .results .btn-pdf:hover{background:var(--accent-dark);}
+  .pdf-note{font-size:.78rem;color:var(--text-muted);text-align:center;margin:10px 0 0;}
+
+  footer{text-align:center;font-size:.75rem;color:var(--text-muted);margin-top:20px;}
+  @media (max-width:480px){
+    header{padding:20px;}
+    .result-total .value{font-size:1.6rem;}
+  }
+
+  #printArea{display:none;}
+  @media print{
+    body{background:#fff;padding:0;}
+    .wrap > *{display:none !important;}
+    #printArea{display:block !important;}
+    @page{margin:1.5cm;}
+  }
+  #printArea{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    color:var(--brand-text);
+    background:var(--brand-cream);
+    padding:4px;
+  }
+  #printArea .doc-header{
+    display:flex;align-items:center;gap:18px;
+    background:var(--brand-dark);
+    border-radius:12px;
+    padding:16px 20px;
+    margin-bottom:26px;
+    position:relative;
+    overflow:hidden;
+  }
+  #printArea .doc-header::after{
+    content:"";
+    position:absolute;top:0;right:0;bottom:0;width:50%;
+    background:linear-gradient(135deg, transparent 45%, var(--brand-tan) 45%, var(--brand-tan) 72%, var(--brand-tan-dark) 72%);
+    opacity:.95;
+  }
+  #printArea .logo-box{
+    width:56px;height:56px;background:#fff;border-radius:10px;
+    display:flex;align-items:center;justify-content:center;flex-shrink:0;
+    position:relative;z-index:1;
+  }
+  #printArea .logo-box img{width:42px;height:42px;object-fit:contain;display:block;}
+  #printArea .doc-header-name{position:relative;z-index:1;}
+  #printArea .doc-header-name .nombre{color:#fff;font-family:Georgia,"Times New Roman",serif;font-weight:700;font-size:17px;letter-spacing:.5px;margin:0;}
+  #printArea .doc-header-name .rol{color:var(--brand-tan);font-size:10px;letter-spacing:3px;text-transform:uppercase;border-top:1px solid var(--brand-tan-dark);margin-top:4px;padding-top:4px;display:inline-block;}
+  #printArea .doc-title-row{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin-bottom:20px;flex-wrap:wrap;}
+  #printArea .doc-title-row .eyebrow{font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--brand-tan-dark);margin:0 0 2px;font-weight:700;}
+  #printArea h1{font-family:Georgia,"Times New Roman",serif;font-size:25px;font-weight:700;color:var(--brand-dark);margin:0;letter-spacing:.3px;}
+  #printArea .sub{font-size:11px;color:var(--brand-text-muted);margin:5px 0 0;}
+  #printArea .doc-title-row .meta-right{text-align:right;font-size:9px;letter-spacing:1px;text-transform:uppercase;color:var(--brand-text-muted);}
+  #printArea .doc-title-row .meta-right b{display:block;font-size:12px;color:var(--brand-dark);letter-spacing:.5px;text-transform:none;margin:2px 0 8px;font-weight:700;}
+  #printArea .doc-title-row .meta-right b:last-child{margin-bottom:0;}
+  #printArea .meta{
+    display:grid;grid-template-columns:1fr 1fr;
+    background:var(--brand-tan-soft);
+    border-radius:10px;
+    margin-bottom:20px;
+    overflow:hidden;
+  }
+  #printArea .meta-col{padding:10px 16px;border-bottom:1px solid var(--brand-tan);border-right:1px solid var(--brand-tan);}
+  #printArea .meta-col:nth-child(2n){border-right:none;}
+  #printArea .meta-col:nth-last-child(-n+2){border-bottom:none;}
+  #printArea .meta-col .k{font-size:9px;letter-spacing:1.5px;text-transform:uppercase;color:var(--brand-tan-dark);margin:0 0 4px;font-weight:700;}
+  #printArea .meta-col .v{font-size:12px;color:var(--brand-dark);font-weight:600;margin:0;}
+  #printArea h2{font-family:Georgia,"Times New Roman",serif;font-size:15px;font-weight:700;color:var(--brand-dark);border-bottom:2px solid var(--brand-tan-dark);padding-bottom:6px;margin:24px 0 12px;letter-spacing:.2px;}
+  #printArea table{width:100%;border-collapse:collapse;font-size:12px;margin-bottom:6px;}
+  #printArea th, #printArea td{text-align:left;padding:6px 4px;border-bottom:1px solid var(--brand-tan);}
+  #printArea th:nth-child(2), #printArea td:nth-child(2){text-align:right;}
+  #printArea .doc-vigencia{margin:6px 0 0;background:var(--brand-tan-soft);border-radius:8px;padding:10px 14px;font-size:11px;}
+  #printArea .doc-vigencia .k{font-size:9px;letter-spacing:1.5px;text-transform:uppercase;color:var(--brand-tan-dark);font-weight:700;margin-right:8px;}
+  #printArea .doc-vigencia .v{color:var(--brand-dark);font-weight:600;}
+  #printArea .doc-footer{
+    margin-top:28px;
+    background:var(--brand-dark);
+    color:var(--brand-tan);
+    text-align:center;
+    font-size:10px;
+    letter-spacing:.5px;
+    padding:10px;
+    border-radius:8px;
+  }
+  #printArea .foot-note{margin-top:14px;font-size:10px;color:var(--brand-text-muted);text-align:center;}
+  #printArea .doc-text{font-size:.85rem;line-height:1.6;color:var(--brand-text);white-space:pre-wrap;margin:0;}
+  #printArea .preview-total{
+    background:var(--brand-dark);
+    border:none;
+    border-radius:10px;
+    padding:18px 20px;
+    text-align:center;
+    margin:18px 0 6px;
+  }
+  #printArea .preview-total .label{font-size:10px;color:rgba(255,255,255,.6);text-transform:uppercase;letter-spacing:1.5px;}
+  #printArea .preview-total .value{font-size:1.9rem;font-weight:800;color:var(--brand-tan);margin-top:6px;}
+  #printArea .preview-stage{border-bottom:1px solid var(--brand-tan);}
+  #printArea .preview-stage-num{background:var(--brand-tan);color:var(--brand-dark);}
+  #printArea .preview-stage-name{color:var(--brand-dark);font-weight:700;}
+  #printArea .preview-stage-valor{color:var(--brand-dark);}
+  #printArea .preview-stage-intro{color:var(--brand-text);}
+  #printArea .preview-stage-list{color:var(--brand-text);}
+  #printArea .preview-stage-requisitos{background:var(--brand-tan-soft);color:var(--brand-text);}
+  #printArea .preview-stage-nota{color:var(--brand-text-muted);}
+  #printArea .preview-stage-momento{color:var(--brand-tan-dark);font-weight:600;}
+  #printArea .preview-substage-title{color:var(--brand-dark);}
+  #printArea .tiempos{margin-top:4px;}
+  #printArea .tiempo-row{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--brand-tan);font-size:.85rem;}
+  #printArea .tiempo-row:last-child{border-bottom:none;}
+  #printArea .tiempo-num{width:20px;height:20px;border-radius:50%;background:var(--brand-tan);color:var(--brand-dark);display:flex;align-items:center;justify-content:center;font-size:.7rem;font-weight:700;flex-shrink:0;}
+  #printArea .tiempo-label{flex:1;color:var(--brand-text);}
+  #printArea .tiempo-valor{font-weight:600;white-space:nowrap;color:var(--brand-dark);}
+  #printArea .firma{margin-top:40px;font-size:.85rem;color:var(--brand-text);text-align:center;}
+  #printArea .firma-nombre{font-weight:700;margin-top:30px;color:var(--brand-dark);letter-spacing:.5px;font-family:Georgia,"Times New Roman",serif;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Calculadora de Honorarios Profesionales</h1>
+    <p>Arquitectura · Etapa de diseño</p>
+  </header>
+
+  <div class="card">
+    <h2>1. Datos del proyecto</h2>
+    <div class="field">
+      <label for="proyecto">Nombre del proyecto</label>
+      <input type="text" id="proyecto" placeholder="Ej: Casa unifamiliar 3 pisos">
+    </div>
+    <div class="field">
+      <label for="descripcion">Descripción del proyecto</label>
+      <textarea id="descripcion" placeholder="Breve descripción del proyecto: tipo de vivienda, contexto, alcance general..."></textarea>
+    </div>
+    <div class="field">
+      <label for="cliente">Nombre del cliente</label>
+      <input type="text" id="cliente" placeholder="Ej: Juan Sebastián López">
+    </div>
+    <div class="field">
+      <label for="direccion">Dirección del proyecto</label>
+      <input type="text" id="direccion" placeholder="Ej: Cra 10 # 20-30">
+    </div>
+    <div class="field">
+      <label for="ciudad">Ciudad</label>
+      <input type="text" id="ciudad" placeholder="Ej: Cali">
+    </div>
+    <div class="field">
+      <label for="fecha">Fecha</label>
+      <input type="date" id="fecha">
+    </div>
+    <div class="field">
+      <label for="vigencia">Vigencia de la oferta</label>
+      <input type="text" id="vigencia" placeholder="Ej: 15 días calendario">
+    </div>
+    <div class="field">
+      <label for="area">Área construida (m²)</label>
+      <input type="number" id="area" placeholder="Ej: 200" min="0" step="0.01">
+    </div>
+    <div class="field">
+      <label for="costo">Costo estimado de construcción ($/m²)</label>
+      <input type="number" id="costo" placeholder="Ej: 2000000" min="0" step="1000">
+      <p class="field-note">Solo el costo base de obra: materiales, mano de obra, equipos fijos, licencia y acometidas. No incluyas honorarios, pólizas ni gastos reembolsables — el decreto los excluye de este costo base.</p>
+    </div>
+    <div class="field">
+      <label for="categoria">Categoría del proyecto</label>
+      <select id="categoria"></select>
+      <div id="categoriaInfo" class="categoria-info"></div>
+    </div>
+    <div class="field">
+      <label for="dificultad">Dificultad de trámite de la licencia</label>
+      <select id="dificultad">
+        <option value="1">Dificultad 1 (más común)</option>
+        <option value="2">Dificultad 2</option>
+        <option value="3">Dificultad 3</option>
+      </select>
+      <div id="dificultadInfo" class="categoria-info"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>2. Servicios a contratar</h2>
+    <p class="hint">Al elegir una etapa se incluyen automáticamente las anteriores.</p>
+    <div id="services"></div>
+  </div>
+
+  <div class="card results">
+    <h2>3. Obra</h2>
+    <label class="obra-toggle">
+      <input type="checkbox" id="incluirObra">
+      <span>Incluir administración de obra en esta cotización</span>
+    </label>
+    <p class="hint" style="color:rgba(255,255,255,.8);">Honorarios de construcción por administración delegada (num. 7.2.1.1 del decreto): 10% del costo base real de la obra. Es un servicio aparte del diseño; el arquitecto actúa como delegado del propietario durante la construcción.</p>
+    <div id="obraBody"></div>
+  </div>
+
+  <div class="card results">
+    <h2>4. Resultado</h2>
+    <div id="resultBody"></div>
+    <div class="field">
+      <label for="formaPago">Forma de pago</label>
+      <textarea id="formaPago" placeholder="Ej: 30% al firmar contrato, 30% al entregar anteproyecto, 40% contra entrega de planos para licencia."></textarea>
+    </div>
+    <button type="button" id="btnPdf" class="btn-pdf">Generar cotización en PDF</button>
+    <p class="pdf-note">Se abrirá el diálogo de impresión — elige "Guardar como PDF" como destino.</p>
+  </div>
+
+  <footer>Herramienta de referencia basada en el Decreto 2090 de 1989 (SCA). Categorías A–E y dificultad de trámite 1-3 se calculan automáticamente; F, G, H, I usan procedimientos especiales del decreto y no están incluidas.</footer>
+</div>
+
+<div id="printArea"></div>
+
+<script>
+  // Logo real (Arquitecto Jose Luna), incrustado como data URI para que el
+  // archivo siga siendo autocontenido (sin depender de un archivo externo).
+  const LOGO_DATA_URI = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAfQAAAH0CAYAAADL1t+KAAAAAXNSR0IArs4c6QAAARhlWElmTU0AKgAAAAgABwESAAMAAAABAAEAAAEaAAUAAAABAAAAYgEbAAUAAAABAAAAagEoAAMAAAABAAIAAAExAAIAAAA8AAAAcgE7AAIAAAAcAAAArodpAAQAAAABAAAAygAAAAAAAACpAAAAAQAAAKkAAAABQ2FudmEgZG9jPURBSFFQa2c1bWtvIHVzZXI9VUFDUTZjcTFLX3cgYnJhbmQ9RU1QUkVORElNSUVOVE8ASm9zZSBMZW9uYXJkbyBMdW5hIFJlc3RyZXBvAAAGkAAABwAAAAQwMjEwkQEABwAAAAQBAgMAoAAABwAAAAQwMTAwoAEAAwAAAAEAAQAAoAIABAAAAAEAAAH0oAMABAAAAAEAAAH0AAAAANfMGtoAAAAJcEhZcwAAGf4AABn+Aa5z4xwAAAZUaVRYdFhNTDpjb20uYWRvYmUueG1wAAAAAAA8eDp4bXBtZXRhIHhtbG5zOng9ImFkb2JlOm5zOm1ldGEvIiB4OnhtcHRrPSJYTVAgQ29yZSA2LjAuMCI+CiAgIDxyZGY6UkRGIHhtbG5zOnJkZj0iaHR0cDovL3d3dy53My5vcmcvMTk5OS8wMi8yMi1yZGYtc3ludGF4LW5zIyI+CiAgICAgIDxyZGY6RGVzY3JpcHRpb24gcmRmOmFib3V0PSIiCiAgICAgICAgICAgIHhtbG5zOmV4aWY9Imh0dHA6Ly9ucy5hZG9iZS5jb20vZXhpZi8xLjAvIgogICAgICAgICAgICB4bWxuczp4bXA9Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC8iCiAgICAgICAgICAgIHhtbG5zOnRpZmY9Imh0dHA6Ly9ucy5hZG9iZS5jb20vdGlmZi8xLjAvIgogICAgICAgICAgICB4bWxuczpkYz0iaHR0cDovL3B1cmwub3JnL2RjL2VsZW1lbnRzLzEuMS8iPgogICAgICAgICA8ZXhpZjpDb2xvclNwYWNlPjY1NTM1PC9leGlmOkNvbG9yU3BhY2U+CiAgICAgICAgIDxleGlmOlBpeGVsWERpbWVuc2lvbj4yMDAwPC9leGlmOlBpeGVsWERpbWVuc2lvbj4KICAgICAgICAgPGV4aWY6RXhpZlZlcnNpb24+MDIxMDwvZXhpZjpFeGlmVmVyc2lvbj4KICAgICAgICAgPGV4aWY6Rmxhc2hQaXhWZXJzaW9uPjAxMDA8L2V4aWY6Rmxhc2hQaXhWZXJzaW9uPgogICAgICAgICA8ZXhpZjpQaXhlbFlEaW1lbnNpb24+MjAwMDwvZXhpZjpQaXhlbFlEaW1lbnNpb24+CiAgICAgICAgIDxleGlmOkNvbXBvbmVudHNDb25maWd1cmF0aW9uPgogICAgICAgICAgICA8cmRmOlNlcT4KICAgICAgICAgICAgICAgPHJkZjpsaT4xPC9yZGY6bGk+CiAgICAgICAgICAgICAgIDxyZGY6bGk+MjwvcmRmOmxpPgogICAgICAgICAgICAgICA8cmRmOmxpPjM8L3JkZjpsaT4KICAgICAgICAgICAgICAgPHJkZjpsaT4wPC9yZGY6bGk+CiAgICAgICAgICAgIDwvcmRmOlNlcT4KICAgICAgICAgPC9leGlmOkNvbXBvbmVudHNDb25maWd1cmF0aW9uPgogICAgICAgICA8eG1wOkNyZWF0b3JUb29sPkNhbnZhIGRvYz1EQUhRUGtnNW1rbyB1c2VyPVVBQ1E2Y3ExS193IGJyYW5kPUVNUFJFTkRJTUlFTlRPPC94bXA6Q3JlYXRvclRvb2w+CiAgICAgICAgIDx0aWZmOlJlc29sdXRpb25Vbml0PjI8L3RpZmY6UmVzb2x1dGlvblVuaXQ+CiAgICAgICAgIDx0aWZmOk9yaWVudGF0aW9uPjE8L3RpZmY6T3JpZW50YXRpb24+CiAgICAgICAgIDx0aWZmOlhSZXNvbHV0aW9uPjE2OTwvdGlmZjpYUmVzb2x1dGlvbj4KICAgICAgICAgPHRpZmY6WVJlc29sdXRpb24+MTY5PC90aWZmOllSZXNvbHV0aW9uPgogICAgICAgICA8ZGM6dGl0bGU+CiAgICAgICAgICAgIDxyZGY6QWx0PgogICAgICAgICAgICAgICA8cmRmOmxpIHhtbDpsYW5nPSJ4LWRlZmF1bHQiPkRpc2XDsW8gc2luIHTDrXR1bG8gLSAxPC9yZGY6bGk+CiAgICAgICAgICAgIDwvcmRmOkFsdD4KICAgICAgICAgPC9kYzp0aXRsZT4KICAgICAgICAgPGRjOmNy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WUcBYyp5k8Sj6gPq1GH3HtC9xHi+XV6y3p06JodDIYAAAodOgIB+6IqsdRNsjImN58U11dA9z3jGxm43HggggEA7CzAorp1Ln7wjgAACCLSMAAG9ZYqSjCCAAAIItLMAAb2dS5+8I4AAAgi0jAABvWWKkowggAACCLSzAAG9nUufvCOAAAIItIwAAb1lipKMIIAAAgi0swABvZ1Ln7wjgAACCLSMAAG9ZYqSjCCAAAIItLMAAb2dS5+8I4AAAgi0jAABvWWKkowggAACCLSzAAG9nUufvCOAAAIItIwAAb1lipKMIIAAAgi0swABvZ1Ln7wjgAACCLSMAAG9ZYqSjCCAAAIItLMAAb2dS5+8I4AAAgi0jAABvWWKkowggAACCLSzAAG9nUufvCOAAAIItIwAAb1lipKMIIAAAgi0swABvZ1Ln7wjgAACCLSMAAG9ZYqSjCCAAAIItLMAAb2dS5+8I4AAAgi0jAABvWWKkowggAACCLSzAAG9nUufvCOAAAIItIwAAb1lipKMIIAAAgi0swABvZ1Ln7wjgAACCLSMAAG9ZYqSjCCAAAIItLMAAb2dS5+8I4AAAgi0jAABvWWKkowggAACCLSzAAG9nUufvCOAAAIItIwAAb1lipKMIIAAAgi0swABvZ1Ln7wjgAACCLSMAAG9ZYqSjCCAAAIItLMAAb2dS5+8I4AAAgi0jAABvWWKkowggAACCLSzAAG9nUufvCOAAAIItIwAAb1lipKMIIAAAgi0swABvZ1Ln7wjgAACCLSMAAG9ZYqSjCCAAAIItLMAAb2dS5+8I4AAAgi0jAABvWWKkowggAACCLSzAAG9nUufvCOAAAIItIwAAb1lipKMIIAAAgi0swABvZ1Ln7wjgAACCLSMAAG9ZYqSjCCAAAIItLMAAb2dS5+8I4AAAgi0jAABvWWKkowggAACCLSzAAG9nUufvCOAAAIItIwAAb1lipKMIIAAAgi0swABvZ1Ln7wjgAACCLSMAAG9ZYqSjCCAAAIItLMAAb2dS5+8I4AAAgi0jAABvWWKkowggAACCLSzAAG9nUufvCOAAAIItIwAAb1lipKMIIAAAgi0swABvZ1Ln7wjgAACCLSMAAG9ZYqSjCCAAAIItLMAAb2dS5+8I4AAAgi0jAABvWWKkowggAACCLSzAAG9nUufvCOAAAIItIwAAb1lipKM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gAACCCCAAAIIIIAAAggggAACCCCAAAIIIIAAAggggAACCCCAAAIIIIAAAggggAACCCCAAAIIIIAAAggggAACCCCAAAIIIIAAAggggAACCCCAAAIIIIAAAggggAACCCCAAAIIIIAAAggggAACCCCAAAIIIIAAAggggAACCCCAAAIIIIAAAggggAACCCCAAAIIIIAAAggggAACCCCAAAIIIIAAAggggAACCCCAAAIIIIAAAggggAACCCCAAAIIIIAAAggggAACCCCAAAIIIIAAAggggAACCCCAAAIIIIAAAggggAACCCCAAAIIIIAAAggggAACCCCAAAIIIIAAAggggAACCCCAAAIIIIAAAggggAACCCCAAAIIIIAAAggggAACCCCAAAIIIIAAAggggAACCCCAAAIIIIAAAggggAACCCCAAAIIIIAAAggggAACCCCAAAIIIIAAAggggAACCCCAAAIIIIAAAggggAACCCCAAAIIIIAAAggggAACCCCAAAIIIIAAAggggAACCCCAAAIIIIAAAggggAACCCCAAAIIIIAAAggggAACCCCAAAIIIIAAAggggAACCCCAAAIIIIAAAggggAACCCCAAAIIIIAAAggggAACCCCAAAIIIIAAAggggAACCCCAAAIIIIAAAggggAACCCCAAAIIIIAAAggggAACCCCAAAIIIIAAAggggAACCCCAAAIIIIAAAggggAACCCCAAAIIIIAAAggggAACCCCAAAIIIIAAAggggAACCCCAAAIIIIAAAggggAACCCCAAAIIIIAAAggggAACCCCAAAIIIIAAAggggAACCCCAAAIIIIAAAggggAACCCCAAAIIIIAAAggggAACCCCAAAIIIIAAAggggAACCCCAAAIIIIAAAggggAACCCCAAAIIIIAAAggggAACCCCAAAIIIIAAAggggECbC/z/V0mkvZRO3FMAAAAASUVORK5CYII=";
+
+  const stages = [
+    {id:1, name:"Esquema básico", pct:7, momento:"Al entregar el esquema básico",
+      descripcion:[
+        "Plantas generales de distribución (zonificación de áreas/ambientes)",
+        "Cortes arquitectónicos",
+        "Fachadas preliminares arquitectónicas",
+        "Implantación en el lote (relación con el predio y normativa urbana aplicable)",
+        "Imágenes 3D tipo SketchUp x 5 und"
+      ],
+      notaAdicional:"Es la etapa de toma de decisiones: aquí el cliente aprueba el concepto antes de invertir en detalle."
+    },
+    {id:2, name:"Anteproyecto", pct:8, momento:"Al entregar y aprobar el anteproyecto",
+      intro:"Se afina lo aprobado en el esquema:",
+      descripcion:[
+        "Plantas con áreas precisas por espacio",
+        "Ejes estructurales de referencia",
+        "Especificaciones preliminares de materiales y acabados",
+        "Cortes y fachadas arquitectónicas más desarrolladas",
+        "Cuadro de áreas",
+        "Renders profesionales x 5 unidades"
+      ]
+    },
+    {id:3, name:"Planos generales para licencia", pct:30, momento:"Al entregar los planos para solicitar licencia",
+      descripcion:[
+        "Planos arquitectónicos firmados (plantas, cortes, fachadas) con matrícula profesional CPNAA",
+        "Certificado de norma urbanística (usos del suelo, índice de construcción, aislamientos, altura máxima) expedido por Planeación",
+        "Formulario Único Nacional (FUN) — desde el 16 de marzo de 2026 es obligatoria la versión con identidad visual actualizada (Resolución 1051 de 2025); si Cali maneja transición, vale la pena confirmarlo con la curaduría local",
+        "Diseño estructural con memoria de cálculo NSR-10, firmado por ingeniero con matrícula COPNIA",
+        "Estudio de suelos"
+      ]
+    },
+    {id:4, name:"Obtención de licencia", pct:15, momento:"Al obtener la licencia de construcción",
+      intro:"Trámite de la licencia ante la curaduría urbana (no incluye pago de expensas).",
+      requisitosCliente:[
+        "Certificado de libertad y tradición (no mayor a 30 días)",
+        "Formulario de solicitud firmado por el propietario o apoderado",
+        "Recibo de servicios públicos del predio (uso residencial)",
+        "Autorización de propiedad horizontal (administrador/asamblea), si aplica",
+        "Poder autenticado si actúa un apoderado"
+      ],
+      notaAdicional:"Una vez radicado el expediente completo, la curaduría tiene 45 días hábiles para pronunciarse; si falta un documento, el plazo se suspende hasta subsanar."
+    },
+    {id:5, name:"Planos y detalles complejos", pct:30, momento:"Al entregar el proyecto arquitectónico completo",
+      intro:"La etapa más técnica: permite ejecutar la obra sin ambigüedades.",
+      descripcion:[
+        "Planos de detalles constructivos (pisos, cielos rasos, baños, cocinas, carpintería)",
+        "Cantidades de obra reales para presupuesto",
+        "Coordinación con diseños complementarios (estructural, hidrosanitario, eléctrico)",
+        "Especificaciones técnicas finales de materiales",
+        "Render profesional",
+        "Recorrido virtual 3D de 30 segundos"
+      ]
+    },
+    {id:6, name:"Supervisión arquitectónica", pct:10, momento:"Durante la ejecución de la obra (se recalcula con el costo real de la obra, no con el estimado)",
+      descripcion:[
+        "Visitas periódicas de obra para verificar que la ejecución corresponda a planos y especificaciones",
+        "Resolución de consultas técnicas del constructor/contratista",
+        "Aprobación de cambios o ajustes menores durante obra",
+        "Revisión de acabados y detalles finales antes de entrega",
+        "Verificación de cumplimiento de diseño (no reemplaza la interventoría técnica/estructural, que suele ser un rol independiente)"
+      ]
+    }
+  ];
+
+  // num. 1.2.4.2 d): el % de "Obtención de licencia" depende de la dificultad
+  // de trámite de cada ciudad (lo demás no cambia). Esto también mueve el
+  // total acumulado final: 100% (dif. 1), 95% (dif. 2), 90% (dif. 3).
+  const DIFICULTAD_LICENCIA_PCT = {"1":15, "2":10, "3":5};
+
+  // Decreto 2090 de 1989 (SCA), num. 1.2.1: el "honorario básico" se calcula
+  // aplicando una tarifa decreciente por tramos de área construida sobre el
+  // costo base (costo de obra). Cada categoría (num. 0.4 y 1.2.4) aplica un
+  // factor distinto sobre ese honorario básico.
+  const AREA_BRACKETS = [
+    {hasta: 1000, tasa: 0.07},   // primeros 1.000 m²
+    {hasta: 4000, tasa: 0.05},   // siguientes 4.000 m² (acumulado 5.000 m²)
+    {hasta: 5000, tasa: 0.04},   // siguientes 5.000 m² (acumulado 10.000 m²)
+    {hasta: Infinity, tasa: 0.03} // en adelante
+  ];
+
+  // Solo A-E: son las categorías que usan un % simple sobre el honorario
+  // básico (num. 1.2.4). F, G, H, I usan procedimientos especiales del
+  // decreto (unidades repetidas, partes mixtas, casos particulares) y no
+  // están incluidas en esta calculadora.
+  const CATEGORIAS = {
+    A: {
+      nombre: 'Construcciones simples',
+      factor: 0.50,
+      descripcion: 'Proyectos de construcciones simples con instalaciones mínimas.',
+      ejemplos: ['Aulas de clase', 'Hangares, galpones y bodegas sin instalaciones especiales', 'Estacionamientos descubiertos o cubiertos con estructura liviana', 'Campamentos']
+    },
+    B: {
+      nombre: 'Construcciones sencillas',
+      factor: 0.70,
+      descripcion: 'Proyectos de construcciones sencillas.',
+      ejemplos: ['Escuelas y colegios sin vivienda', 'Locales comerciales sencillos repetidos sin uso específico', 'Fábricas o talleres sin proceso industrial complejo', 'Parqueaderos en edificio, estaciones de servicio']
+    },
+    C: {
+      nombre: 'Construcciones complejas',
+      factor: 0.85,
+      descripcion: 'Proyectos de construcciones complejas.',
+      ejemplos: ['Edificios de apartamentos, internados, ancianatos, cárceles', 'Colegios y universidades con laboratorios', 'Edificios de oficinas, plazas de mercado, centros comerciales', 'Iglesias y capillas']
+    },
+    D: {
+      nombre: 'Especial complejidad',
+      factor: 1.00,
+      descripcion: 'Proyectos de construcciones que se caracterizan por su especial complejidad.',
+      ejemplos: ['Hoteles, moteles y paradores', 'Edificios administrativos, bancos', 'Aeropuertos y terminales de transporte', 'Teatros, museos, estadios', 'Clínicas y hospitales']
+    },
+    E: {
+      nombre: 'Vivienda unifamiliar',
+      factor: 1.30,
+      descripcion: 'Proyectos de residencias o viviendas unifamiliares, bifamiliares o trifamiliares.',
+      ejemplos: ['Vivienda unifamiliar (casa de un solo propietario)', 'Casa bifamiliar o trifamiliar']
+    }
+  };
+
+  function honorarioBasico(area, costoM2){
+    let restante = area;
+    let total = 0;
+    for(const tramo of AREA_BRACKETS){
+      if(restante <= 0) break;
+      const areaTramo = Math.min(restante, tramo.hasta);
+      total += areaTramo * costoM2 * tramo.tasa;
+      restante -= areaTramo;
+    }
+    return total;
+  }
+
+  const servicesEl = document.getElementById('services');
+  const proyectoInput = document.getElementById('proyecto');
+  const descripcionInput = document.getElementById('descripcion');
+  const clienteInput = document.getElementById('cliente');
+  const direccionInput = document.getElementById('direccion');
+  const ciudadInput = document.getElementById('ciudad');
+  const fechaInput = document.getElementById('fecha');
+  const vigenciaInput = document.getElementById('vigencia');
+  const areaInput = document.getElementById('area');
+  const costoInput = document.getElementById('costo');
+  const categoriaSelect = document.getElementById('categoria');
+  const categoriaInfo = document.getElementById('categoriaInfo');
+  const dificultadSelect = document.getElementById('dificultad');
+  const dificultadInfo = document.getElementById('dificultadInfo');
+  const incluirObra = document.getElementById('incluirObra');
+  const resultBody = document.getElementById('resultBody');
+  const obraBody = document.getElementById('obraBody');
+  const formaPagoInput = document.getElementById('formaPago');
+  const btnPdf = document.getElementById('btnPdf');
+  const printArea = document.getElementById('printArea');
+
+  const currencyFmt = new Intl.NumberFormat('es-CO', {style:'currency', currency:'COP', maximumFractionDigits:0});
+
+  // Honorarios de "Obra" (cap. 7.2.1.1): 10% del CBT-real, para categorías
+  // A-G en construcción por administración delegada. Es independiente de
+  // los servicios de diseño elegidos en la sección 2, y es opcional
+  // (selector "incluirObra") dentro de la cotización.
+  const OBRA_ADMINISTRACION_DELEGADA_PCT = 10;
+
+  // Alcance del servicio de administración de obra (se muestra como el
+  // "punto siguiente" de la cotización, con la misma tipografía que las
+  // etapas de diseño).
+  const OBRA_ALCANCE = {
+    tecnico: [
+      "Supervigilancia técnica de los trabajos: que la obra se ejecute conforme a planos y especificaciones",
+      "Designar un profesional (arquitecto/ingeniero matriculado) permanente en obra, con autorización para representar al administrador",
+      "Solicitar al arquitecto proyectista los planos o especificaciones que falten o requieran ajuste durante la ejecución",
+      "Explicar planos y especificaciones al personal técnico, operarios y contratistas"
+    ],
+    administrativo: [
+      "Programación y control del avance de obra frente al cronograma aprobado",
+      "Contratación y coordinación de subcontratistas y proveedores (mano de obra, materiales, equipos)",
+      "Selección de proveedores buscando las condiciones más favorables en calidad y precio para el propietario; cualquier descuento, rebaja o comisión obtenida debe abonarse al cliente, no quedar en manos del administrador",
+      "Gestión de personal en obra (contratación, prestaciones sociales, afiliaciones a seguridad social)"
+    ],
+    financiero: [
+      "Manejo de los recursos/fondos del propietario destinados a la obra",
+      "Autorización y control de entregas de dinero al constructor o proveedores",
+      "Revisión de gastos para asegurar que el dinero se invierta eficientemente",
+      "Rendición de cuentas periódica al propietario (informes de ejecución presupuestal)",
+      "Cobro de honorarios de administración: "+OBRA_ADMINISTRACION_DELEGADA_PCT+"% sobre el costo real de la obra (cubre gastos de oficina, personal, transporte, etc.), según lo establecido en esta cotización"
+    ]
+  };
+
+  // Tiempos de entrega de referencia por etapa (para el documento de
+  // cotización). La etapa 6 del decreto (supervisión) no tiene un tiempo
+  // propio: ocurre durante el tiempo de construcción, por eso se agrupa en
+  // la fila "Construcción (obra)".
+  const TIEMPOS_ENTREGA = [
+    {stageId:1, label:"Esquema básico", tiempo:"2 semanas"},
+    {stageId:2, label:"Anteproyecto", tiempo:"3 semanas"},
+    {stageId:3, label:"Planos de licencia (arquitectónicos + estructurales + estudio de suelos)", tiempo:"3-4 semanas"},
+    {stageId:4, label:"Radicación y trámite en curaduría", tiempo:"45 días hábiles"},
+    {stageId:5, label:"Planos y detalles complejos (planos de construcción)", tiempo:"4-6 semanas, en paralelo mientras se espera la curaduría"}
+  ];
+  const TIEMPO_OBRA_LABEL = "Construcción (obra)";
+  const TIEMPO_OBRA_TEXTO = "Según programación de obra";
+
+  function renderObra(validNumbers, area, costoM2){
+    if(!incluirObra.checked){
+      obraBody.innerHTML = '<div class="empty-msg">Administración de obra no incluida en esta cotización.</div>';
+      return;
+    }
+    if(!validNumbers){
+      obraBody.innerHTML = '<div class="empty-msg">Ingresa el área construida y el costo estimado de construcción para calcular.</div>';
+      return;
+    }
+    const costoTotal = area * costoM2;
+    const honorarioObra = costoTotal * OBRA_ADMINISTRACION_DELEGADA_PCT / 100;
+    obraBody.innerHTML =
+      '<div class="result-row"><span>Costo total de la obra (CBT)</span><strong>'+currencyFmt.format(costoTotal)+'</strong></div>' +
+      '<div class="result-total">' +
+        '<div class="label">Honorarios por administración delegada ('+OBRA_ADMINISTRACION_DELEGADA_PCT+'%)</div>' +
+        '<div class="value">'+currencyFmt.format(honorarioObra)+'</div>' +
+      '</div>';
+  }
+
+  function buildCategorias(){
+    Object.keys(CATEGORIAS).forEach(key=>{
+      const opt = document.createElement('option');
+      opt.value = key;
+      opt.textContent = key + ' — ' + CATEGORIAS[key].nombre;
+      categoriaSelect.appendChild(opt);
+    });
+    categoriaSelect.value = 'E';
+    categoriaSelect.addEventListener('change', ()=>{
+      renderCategoriaInfo();
+      calculate();
+    });
+    renderCategoriaInfo();
+  }
+
+  function renderCategoriaInfo(){
+    const cat = CATEGORIAS[categoriaSelect.value];
+    categoriaInfo.innerHTML =
+      '<p class="cat-desc">'+cat.descripcion+'</p>' +
+      '<p class="cat-ejemplos"><strong>Ejemplo:</strong> '+cat.ejemplos.join('; ')+'.</p>';
+  }
+
+  function buildDificultad(){
+    dificultadSelect.value = '1';
+    dificultadSelect.addEventListener('change', ()=>{
+      updateDificultadPct();
+      renderDificultadInfo();
+      calculate();
+    });
+    updateDificultadPct();
+    renderDificultadInfo();
+  }
+
+  function updateDificultadPct(){
+    const etapaLicencia = stages.find(s=>s.id===4);
+    etapaLicencia.pct = DIFICULTAD_LICENCIA_PCT[dificultadSelect.value];
+    const badge = document.querySelector('#service-4 .service-pct');
+    if(badge) badge.textContent = etapaLicencia.pct + '%';
+  }
+
+  function renderDificultadInfo(){
+    const totales = {"1":100, "2":95, "3":90};
+    const d = dificultadSelect.value;
+    dificultadInfo.innerHTML =
+      '<p class="cat-desc">Cada ciudad define su propia dificultad de trámite ante las autoridades. Cambia el % de "Obtención de licencia" y el total final de honorarios.</p>' +
+      '<p class="cat-ejemplos"><strong>Con esta opción:</strong> Obtención de licencia = '+DIFICULTAD_LICENCIA_PCT[d]+'%, total de las 6 etapas = '+totales[d]+'%.</p>';
+  }
+
+  function buildServices(){
+    stages.forEach(s=>{
+      const row = document.createElement('label');
+      row.className = 'service';
+      row.id = 'service-'+s.id;
+      row.innerHTML =
+        '<input type="checkbox" id="chk-'+s.id+'" data-id="'+s.id+'">' +
+        '<span class="badge">'+s.id+'</span>' +
+        '<span class="service-body">' +
+          '<span class="service-title-row">' +
+            '<span class="service-title">'+s.name+'</span>' +
+            '<span class="service-pct">'+s.pct+'%</span>' +
+          '</span>' +
+          '<span class="service-momento">'+s.momento+'</span>' +
+        '</span>';
+      servicesEl.appendChild(row);
+    });
+
+    stages.forEach(s=>{
+      const chk = document.getElementById('chk-'+s.id);
+      chk.addEventListener('change', ()=> onServiceToggle(s.id, chk.checked));
+    });
+  }
+
+  function onServiceToggle(changedId, isChecked){
+    if(isChecked){
+      stages.filter(s=>s.id < changedId).forEach(s=>{
+        document.getElementById('chk-'+s.id).checked = true;
+      });
+    } else {
+      stages.filter(s=>s.id > changedId).forEach(s=>{
+        document.getElementById('chk-'+s.id).checked = false;
+      });
+    }
+    syncServiceStyles();
+    calculate();
+  }
+
+  function syncServiceStyles(){
+    stages.forEach(s=>{
+      const checked = document.getElementById('chk-'+s.id).checked;
+      document.getElementById('service-'+s.id).classList.toggle('checked', checked);
+    });
+  }
+
+  // Bloque de previsualización de una etapa: se usa tanto en pantalla
+  // (sección 4. Resultado) como en el PDF generado — así la previsualización
+  // es exactamente lo que se imprime. No muestra porcentajes: el cliente ve
+  // qué incluye cada etapa y cuánto cuesta, no cómo se calculó.
+  function stageBlockHTML(s, valor){
+    let html = '<div class="preview-stage">';
+    html += '<div class="preview-stage-header"><span class="preview-stage-num">'+s.id+'</span><span class="preview-stage-name">'+s.name+'</span><span class="preview-stage-valor">'+currencyFmt.format(valor)+'</span></div>';
+    if(s.intro){
+      html += '<p class="preview-stage-intro">'+s.intro+'</p>';
+    }
+    if(s.descripcion && s.descripcion.length){
+      html += '<ul class="preview-stage-list">' + s.descripcion.map(d=>'<li>'+d+'</li>').join('') + '</ul>';
+    }
+    if(s.requisitosCliente && s.requisitosCliente.length){
+      html += '<div class="preview-stage-requisitos"><strong>El cliente debe suministrar:</strong><ul>' + s.requisitosCliente.map(d=>'<li>'+d+'</li>').join('') + '</ul></div>';
+    }
+    if(s.notaAdicional){
+      html += '<p class="preview-stage-nota">'+s.notaAdicional+'</p>';
+    }
+    html += '<p class="preview-stage-momento">Se factura: '+s.momento+'</p>';
+    html += '</div>';
+    return html;
+  }
+
+  // Bloque de "Administración de obra" como punto siguiente de la
+  // cotización — misma tipografía que stageBlockHTML, pero con sus tres
+  // alcances (técnico, administrativo, financiero) en vez de una sola lista.
+  function obraBlockHTML(num, valor){
+    let html = '<div class="preview-stage">';
+    html += '<div class="preview-stage-header"><span class="preview-stage-num">'+num+'</span><span class="preview-stage-name">Administración de obra</span><span class="preview-stage-valor">'+currencyFmt.format(valor)+'</span></div>';
+    html += '<p class="preview-stage-intro">Construcción por administración delegada: el arquitecto actúa como delegado del propietario durante la obra.</p>';
+    html += '<p class="preview-substage-title">Alcance técnico</p>';
+    html += '<ul class="preview-stage-list">' + OBRA_ALCANCE.tecnico.map(d=>'<li>'+d+'</li>').join('') + '</ul>';
+    html += '<p class="preview-substage-title">Alcance administrativo</p>';
+    html += '<ul class="preview-stage-list">' + OBRA_ALCANCE.administrativo.map(d=>'<li>'+d+'</li>').join('') + '</ul>';
+    html += '<p class="preview-substage-title">Alcance financiero</p>';
+    html += '<ul class="preview-stage-list">' + OBRA_ALCANCE.financiero.map(d=>'<li>'+d+'</li>').join('') + '</ul>';
+    html += '</div>';
+    return html;
+  }
+
+  // Filas de "Tiempos de entrega": solo las etapas realmente contratadas,
+  // renumeradas en secuencia (1, 2, 3...); agrega "Construcción (obra)" al
+  // final si se incluyó administración de obra o supervisión.
+  function tiemposEntregaHTML(selected, incluyeObra){
+    const filas = TIEMPOS_ENTREGA.filter(t => selected.some(s=>s.id===t.stageId));
+    const rowsHTML = filas.map((t,i)=>
+      '<div class="tiempo-row"><span class="tiempo-num">'+(i+1)+'</span><span class="tiempo-label">'+t.label+'</span><span class="tiempo-valor">'+t.tiempo+'</span></div>'
+    );
+    if(incluyeObra || selected.some(s=>s.id===6)){
+      const n = filas.length + 1;
+      rowsHTML.push('<div class="tiempo-row"><span class="tiempo-num">'+n+'</span><span class="tiempo-label">'+TIEMPO_OBRA_LABEL+'</span><span class="tiempo-valor">'+TIEMPO_OBRA_TEXTO+'</span></div>');
+    }
+    return '<div class="tiempos">'+rowsHTML.join('')+'</div>';
+  }
+
+  function logoHeaderHTML(){
+    return '<div class="doc-header">' +
+      '<div class="logo-box"><img src="'+LOGO_DATA_URI+'" alt="Logo Arquitecto Jose Luna"></div>' +
+      '<div class="doc-header-name">' +
+        '<p class="nombre">JOSÉ LUNA</p>' +
+        '<span class="rol">Arquitecto</span>' +
+      '</div>' +
+    '</div>';
+  }
+
+  // Consecutivo de cotización (formato JL-{año}-{consecutivo}), persistido en
+  // localStorage por año — se incrementa cada vez que se genera un PDF.
+  function nextCotizacionNumero(){
+    const year = new Date().getFullYear();
+    const key = 'cotizacionCounter_' + year;
+    const n = parseInt(localStorage.getItem(key) || '0', 10) + 1;
+    localStorage.setItem(key, String(n));
+    return 'JL-' + year + '-' + String(n).padStart(3, '0');
+  }
+
+  function calculate(){
+    const area = parseFloat(areaInput.value);
+    const costoM2 = parseFloat(costoInput.value);
+    const validNumbers = !isNaN(area) && area > 0 && !isNaN(costoM2) && costoM2 > 0;
+
+    renderObra(validNumbers, area, costoM2); // sección 3: independiente de los servicios de diseño
+
+    const selected = stages.filter(s=>document.getElementById('chk-'+s.id).checked);
+    const pctTotal = selected.reduce((sum,s)=>sum+s.pct,0);
+
+    if(!validNumbers){
+      resultBody.innerHTML = '<div class="empty-msg">Ingresa el área construida y el costo estimado de construcción para calcular.</div>';
+      return;
+    }
+    if(selected.length === 0){
+      resultBody.innerHTML = '<div class="empty-msg">Selecciona al menos un servicio para calcular los honorarios.</div>';
+      return;
+    }
+
+    const catKey = categoriaSelect.value;
+    const cat = CATEGORIAS[catKey];
+
+    const costoTotal = area * costoM2;
+    const hBasico = honorarioBasico(area, costoM2);                     // honorario básico (num. 1.2.1)
+    const honorarioTotal = hBasico * cat.factor;                        // 100% del diseño, según categoría
+    const honorariosSeleccion = honorarioTotal * pctTotal / 100;        // suma de las etapas elegidas
+    const honorarioObra = costoTotal * OBRA_ADMINISTRACION_DELEGADA_PCT / 100;
+    const granTotal = honorariosSeleccion + (incluirObra.checked ? honorarioObra : 0); // valor total de la propuesta
+
+    const stageBlocks = selected.map(s=>{
+      const valor = honorarioTotal * s.pct/100;
+      return stageBlockHTML(s, valor);
+    }).join('');
+
+    let obraHTML = '';
+    if(incluirObra.checked){
+      obraHTML = obraBlockHTML(selected.length + 1, honorarioObra);
+    }
+
+    resultBody.innerHTML =
+      '<div class="result-total">' +
+        '<div class="label">Valor total de la propuesta</div>' +
+        '<div class="value">'+currencyFmt.format(granTotal)+'</div>' +
+      '</div>' +
+      stageBlocks +
+      obraHTML;
+  }
+
+  function formatFechaLarga(iso){
+    if(!iso) return '—';
+    const [y,m,d] = iso.split('-').map(Number);
+    return new Date(y, m-1, d).toLocaleDateString('es-CO', {day:'numeric', month:'long', year:'numeric'});
+  }
+
+  function generarCotizacionPDF(){
+    const area = parseFloat(areaInput.value);
+    const costoM2 = parseFloat(costoInput.value);
+    const validNumbers = !isNaN(area) && area > 0 && !isNaN(costoM2) && costoM2 > 0;
+    const selected = stages.filter(s=>document.getElementById('chk-'+s.id).checked);
+
+    if(!validNumbers || selected.length === 0){
+      alert('Completa el área, el costo de construcción y selecciona al menos un servicio antes de generar la cotización.');
+      return;
+    }
+
+    const catKey = categoriaSelect.value;
+    const cat = CATEGORIAS[catKey];
+    const costoTotal = area * costoM2;
+    const hBasico = honorarioBasico(area, costoM2);
+    const honorarioTotal = hBasico * cat.factor;
+    const pctTotal = selected.reduce((sum,s)=>sum+s.pct,0);
+    const honorariosSeleccion = honorarioTotal * pctTotal / 100;
+    const honorarioObra = costoTotal * OBRA_ADMINISTRACION_DELEGADA_PCT / 100;
+    const incluyeObra = incluirObra.checked;
+    const granTotal = honorariosSeleccion + (incluyeObra ? honorarioObra : 0);
+    const incluyeObraOSupervision = incluyeObra || selected.some(s=>s.id===6);
+    const subtitulo = incluyeObraOSupervision ? "Arquitectura · Etapa de diseño y obra" : "Arquitectura · Etapa de diseño";
+
+    const proyecto = proyectoInput.value.trim() || 'Sin especificar';
+    const descripcionProyecto = descripcionInput.value.trim();
+    const cliente = clienteInput.value.trim() || 'Sin especificar';
+    const direccion = direccionInput.value.trim() || 'Sin especificar';
+    const ciudad = ciudadInput.value.trim() || 'Sin especificar';
+    const fecha = formatFechaLarga(fechaInput.value);
+    const vigencia = vigenciaInput.value.trim();
+    const formaPago = formaPagoInput.value.trim();
+    const numeroCotizacion = nextCotizacionNumero();
+
+    const stageBlocks = selected.map(s=>{
+      const valor = honorarioTotal * s.pct/100;
+      return stageBlockHTML(s, valor);
+    }).join('');
+
+    const obraHTML = incluyeObra ? obraBlockHTML(selected.length + 1, honorarioObra) : '';
+
+    const vigenciaHTML = vigencia
+      ? '<div class="doc-vigencia"><span class="k">Vigencia de la oferta</span><span class="v">'+vigencia+'</span></div>'
+      : '';
+
+    printArea.innerHTML =
+      logoHeaderHTML() +
+
+      '<div class="doc-title-row">' +
+        '<div>' +
+          '<p class="eyebrow">Propuesta económica</p>' +
+          '<h1>Cotización</h1>' +
+          '<p class="sub">'+subtitulo+'</p>' +
+        '</div>' +
+        '<div class="meta-right">' +
+          'Cotización No.<b>'+numeroCotizacion+'</b>' +
+          'Fecha<b>'+fecha+'</b>' +
+        '</div>' +
+      '</div>' +
+
+      '<div class="meta">' +
+        '<div class="meta-col"><p class="k">Cliente</p><p class="v">'+cliente+'</p></div>' +
+        '<div class="meta-col"><p class="k">Proyecto</p><p class="v">'+proyecto+'</p></div>' +
+        '<div class="meta-col"><p class="k">Dirección</p><p class="v">'+direccion+'</p></div>' +
+        '<div class="meta-col"><p class="k">Ciudad</p><p class="v">'+ciudad+'</p></div>' +
+      '</div>' +
+
+      '<h2>Descripción del proyecto</h2>' +
+      '<p class="doc-text">'+(descripcionProyecto || 'Sin descripción adicional.')+'</p>' +
+
+      '<h2>Cotización</h2>' +
+      stageBlocks +
+      obraHTML +
+
+      '<div class="preview-total">' +
+        '<div class="label">Valor total de la propuesta</div>' +
+        '<div class="value">'+currencyFmt.format(granTotal)+'</div>' +
+      '</div>' +
+
+      '<h2>Forma de pago</h2>' +
+      '<p class="doc-text">'+(formaPago || 'A definir de común acuerdo con el cliente.')+'</p>' +
+      vigenciaHTML +
+
+      '<h2>Tiempos de entrega</h2>' +
+      tiemposEntregaHTML(selected, incluyeObra) +
+
+      '<div class="firma">' +
+        '<p>Atentamente,</p>' +
+        '<p class="firma-nombre">ARQUITECTO JOSE LUNA</p>' +
+      '</div>' +
+
+      '<div class="doc-footer">Carrera 53 # 98-91 · @joselunarquitecto · 300 503 18 46</div>';
+
+    window.print();
+  }
+
+  areaInput.addEventListener('input', calculate);
+  costoInput.addEventListener('input', calculate);
+  incluirObra.addEventListener('change', calculate);
+  fechaInput.valueAsDate = new Date();
+  btnPdf.addEventListener('click', generarCotizacionPDF);
+
+  buildCategorias();
+  buildServices();
+  buildDificultad();
+  calculate();
+
+  // Habilita instalar la calculadora como app (Agregar a pantalla de
+  // inicio) con ícono propio y uso sin conexión. Solo funciona cuando el
+  // archivo se sirve por http(s) — los navegadores bloquean los service
+  // workers al abrir el HTML directamente como archivo local (file://).
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js').catch(()=>{});
+    });
+  }
+</script>
+</body>
+</html>
